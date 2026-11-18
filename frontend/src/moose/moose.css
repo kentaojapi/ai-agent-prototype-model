@@ -1,0 +1,129 @@
+/* ===== Moose アバター（MooseAvatar.tsx 専用。切り戻し時はこのファイルごと不要） ===== */
+
+/* チャット領域の上部中央に浮かべる。下のメッセージはその下をスクロールする */
+.chat.with-moose { position: relative; }
+.chat.with-moose .thread { padding-top: 124px; }
+
+.moose-avatar {
+  --moose-bg: #dff0f7;
+  --moose-tag-bg: rgba(255, 255, 255, 0.82);
+  --moose-tag-ink: var(--ink);
+  --moose-tag-muted: var(--muted);
+  --moose-ring: var(--accent);
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+@media (prefers-color-scheme: dark) {
+  .moose-avatar {
+    --moose-bg: #2a3a44;
+    --moose-tag-bg: rgba(52, 54, 70, 0.85);
+  }
+}
+
+.moose-circle {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--moose-bg);
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(21, 23, 42, 0.18);
+  transition: transform 300ms var(--ease);
+}
+.moose-face { width: 100%; height: 100%; display: block; overflow: hidden; }
+
+/* 動作中: 外周のリングが回り、丸ごと軽く弾む */
+.moose-avatar.working .moose-circle { animation: moose-bob 1.6s ease-in-out infinite; }
+.moose-avatar.working .moose-circle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  border-top-color: var(--moose-ring);
+  border-right-color: var(--moose-ring);
+  animation: moose-spin 1.1s linear infinite;
+}
+@keyframes moose-bob { 50% { transform: translateY(-3px); } }
+@keyframes moose-spin { to { transform: rotate(360deg); } }
+
+/* 名前 + ステータスの吹き出し（円に少し重ねる） */
+.moose-tag {
+  margin-top: -10px;
+  position: relative;
+  min-width: 72px;
+  max-width: 260px;
+  padding: 5px 14px 6px;
+  border-radius: 16px;
+  background: var(--moose-tag-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 10px rgba(21, 23, 42, 0.12);
+  text-align: center;
+  transition: padding 200ms var(--ease);
+}
+.moose-name { font-size: 14px; font-weight: 500; color: var(--moose-tag-ink); line-height: 1.3; }
+.moose-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--moose-tag-muted);
+  animation: moose-fade-in 250ms var(--ease);
+}
+.moose-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.moose-tool-icon { flex-shrink: 0; }
+.moose-dots {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--moose-ring);
+  flex-shrink: 0;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes moose-fade-in { from { opacity: 0; transform: translateY(2px); } }
+
+/* ---- moose-face.html のアニメーション（そのまま移植。動作中は少し速くする） ---- */
+.moose-face .anim { transform-box: fill-box; }
+.moose-face .head { transform-origin: 50% 90%; animation: mf-sway 7s ease-in-out infinite; }
+@keyframes mf-sway {
+  0%, 100% { transform: rotate(-1.5deg); }
+  35% { transform: rotate(1.5deg); }
+  60%, 75% { transform: rotate(-4deg); }
+}
+.moose-face .shoulders { transform-origin: 50% 100%; animation: mf-breathe 3.5s ease-in-out infinite; }
+@keyframes mf-breathe { 50% { transform: scale(1.02, 1.03); } }
+.moose-face .ear-l { transform-origin: 100% 50%; animation: mf-flick-l 5s ease-in-out infinite; }
+.moose-face .ear-r { transform-origin: 0% 50%; animation: mf-flick-r 5s ease-in-out -2.2s infinite; }
+@keyframes mf-flick-l { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(16deg); } 96% { transform: rotate(-4deg); } }
+@keyframes mf-flick-r { 0%, 88%, 100% { transform: rotate(0); } 92% { transform: rotate(-16deg); } 96% { transform: rotate(4deg); } }
+.moose-face .eye { transform-origin: 50% 50%; animation: mf-blink 4.5s infinite; }
+@keyframes mf-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
+.moose-face .mouth { transform-origin: 50% 50%; animation: mf-chew 1.6s ease-in-out infinite; }
+@keyframes mf-chew { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px) scaleY(1.3); } }
+.moose-face .nostril { transform-origin: 50% 50%; animation: mf-sniff 2.4s ease-in-out infinite; }
+@keyframes mf-sniff { 0%, 100% { transform: scale(1); } 25% { transform: scale(1.2, 1.1); } }
+.moose-face .bell { transform-origin: 50% 0%; animation: mf-dangle 3.2s ease-in-out infinite; }
+@keyframes mf-dangle { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+
+/* 動作中は耳・もぐもぐ・鼻を速めて「考えている」感を出す */
+.moose-avatar.working .moose-face .ear-l { animation-duration: 1.8s; }
+.moose-avatar.working .moose-face .ear-r { animation-duration: 1.8s; }
+.moose-avatar.working .moose-face .mouth { animation-duration: 0.7s; }
+.moose-avatar.working .moose-face .nostril { animation-duration: 1s; }
+.moose-avatar.working .moose-face .head { animation-duration: 3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .moose-face .anim,
+  .moose-avatar.working .moose-circle,
+  .moose-avatar.working .moose-circle::after { animation: none !important; }
+}

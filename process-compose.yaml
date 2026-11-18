@@ -1,0 +1,93 @@
+# アプリプロセス版。postgres / redis は docker-compose.infra.yml のコンテナとして起動する。
+# 起動: process-compose up   （TUI から各プロセスの stop / restart が可能）
+version: "0.5"
+
+
+processes:
+  infra:
+    command: docker compose -f docker-compose.infra.yml up
+    shutdown:
+      command: docker compose -f docker-compose.infra.yml stop
+      timeout_seconds: 30
+    readiness_probe:
+      exec:
+        command: >-
+          docker compose -f docker-compose.infra.yml exec -T postgres pg_isready -U agent -d agent &&
+          docker compose -f docker-compose.infra.yml exec -T redis redis-cli ping
+      initial_delay_seconds: 2
+      period_seconds: 3
+      failure_threshold: 40
+
+  temporal:
+    command: mkdir -p ./data && temporal server start-dev --db-filename ./data/temporal.db --namespace default --ui-port 8233
+    readiness_probe:
+      exec:
+        command: temporal operator cluster health --address localhost:7233
+      initial_delay_seconds: 2
+      period_seconds: 3
+      failure_threshold: 40
+
+  migrate:
+    working_dir: ./backend
+    command: uv run alembic upgrade head
+    depends_on:
+      infra:
+        condition: process_healthy
+
+  worker_agent:
+    working_dir: ./backend
+    command: uv run python -m app.workers.worker_agent
+    availability:
+      restart: on_failure
+      backoff_seconds: 3
+    depends_on: &worker-deps
+      infra:
+        condition: process_healthy
+      temporal:
+        condition: process_healthy
+      migrate:
+        condition: process_completed_successfully
+
+  worker_extract:
+    working_dir: ./backend
+    command: uv run python -m app.workers.worker_extract
+    availability:
+      restart: on_failure
+      backoff_seconds: 3
+    depends_on: *worker-deps
+
+  worker_search:
+    working_dir: ./backend
+    command: uv run python -m app.workers.worker_search
+    availability:
+      restart: on_failure
+      backoff_seconds: 3
+    depends_on: *worker-deps
+
+  fastapi:
+    working_dir: ./backend
+    command: uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
+    availability:
+      restart: on_failure
+      backoff_seconds: 3
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        port: 8000
+        path: /healthz
+      initial_delay_seconds: 2
+      period_seconds: 3
+    depends_on:
+      temporal:
+        condition: process_healthy
+      infra:
+        condition: process_healthy
+      migrate:
+        condition: process_completed_successfully
+
+  frontend:
+    working_dir: ./frontend
+    command: npm install && npm run dev
+    depends_on:
+      fastapi:
+        condition: process_healthy

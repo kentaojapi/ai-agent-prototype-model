@@ -1,0 +1,135 @@
+# フルコンテナ版: postgres / redis / temporal / 各ワーカー / fastapi / frontend
+name: ai-agent-system-base
+
+x-backend: &backend
+  build:
+    context: ./backend
+  env_file: .env
+  environment: &backend-env
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-agent}:${POSTGRES_PASSWORD:-agent}@postgres:5432/${POSTGRES_DB:-agent}
+    REDIS_URL: redis://redis:6379/0
+    TEMPORAL_ADDRESS: temporal:7233
+    UPLOAD_DIR: /data/uploads
+  volumes:
+    - ./data/uploads:/data/uploads
+  restart: on-failure
+  depends_on: &backend-deps
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+    temporal:
+      condition: service_healthy
+    migrate:
+      condition: service_completed_successfully
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agent}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agent}
+      POSTGRES_DB: ${POSTGRES_DB:-agent}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  temporal:
+    image: temporalio/temporal:1.9.1
+    entrypoint: ["temporal"]
+    command:
+      - server
+      - start-dev
+      - --ip
+      - 0.0.0.0
+      - --db-filename
+      - /data/temporal.db
+      - --namespace
+      - default
+    ports:
+      - "7233:7233"
+      - "8233:8233"
+    volumes:
+      - ./data/temporal:/data
+    healthcheck:
+      test: ["CMD", "temporal", "operator", "cluster", "health", "--address", "127.0.0.1:7233"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    build:
+      context: ./backend
+    env_file: .env
+    environment: *backend-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  worker_agent:
+    <<: *backend
+    command: ["python", "-m", "app.workers.worker_agent"]
+    environment:
+      <<: *backend-env
+      AWS_PROFILE: ${AWS_PROFILE:-}
+    volumes:
+      - ./data/uploads:/data/uploads
+      # Bedrock の認証はホストの AWS プロファイルに委ねる（読み取り専用でマウント）
+      - ${HOME}/.aws:/root/.aws:ro
+
+  worker_extract:
+    <<: *backend
+    command: ["python", "-m", "app.workers.worker_extract"]
+
+  worker_search:
+    <<: *backend
+    command: ["python", "-m", "app.workers.worker_search"]
+
+  fastapi:
+    <<: *backend
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  frontend:
+    image: node:20-alpine
+    working_dir: /app
+    command: ["sh", "-c", "npm ci && npm run dev -- --host 0.0.0.0"]
+    environment:
+      VITE_API_TARGET: http://fastapi:8000
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      fastapi:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  frontend_node_modules:
