@@ -21,10 +21,6 @@ FINALIZE_RUN_ACTIVITY = "finalize_run"
 SAVE_TRANSCRIPT_ACTIVITY = "save_transcript"
 SUMMARIZE_MESSAGES_ACTIVITY = "summarize_messages"
 
-# --- Workflow の変更点（workflow.patched の ID） -----------------------------------
-# agent_messages への保存・復元と要約。これより前に開始した Workflow はリプレイで旧経路を通る。
-TRANSCRIPT_PATCH = "agent-transcript-v1"
-
 # --- Activities: tools -------------------------------------------------------
 # Activity 名はそのまま LLM に見えるツール名になる。
 EXTRACT_TEXT_ACTIVITY = "extract_text"  # queue: extract

@@ -36,7 +36,6 @@ from app.constants import (
     SEARCH_TASK_QUEUE,
     STEER_SIGNAL,
     SUMMARIZE_MESSAGES_ACTIVITY,
-    TRANSCRIPT_PATCH,
     WEB_SEARCH_ACTIVITY,
 )
 from app.platform.capabilities.history import TranscriptSummarizer
@@ -394,11 +393,6 @@ class TestAgentRunWorkflow:
         result = await replayer.replay_workflow(history, raise_on_replay_failure=False)
 
         assert result.replay_failure is None
-        # 新しい Workflow は TRANSCRIPT_PATCH のマーカーを記録し、新しい経路（agent_messages への保存）を通る
-        markers = [
-            e.marker_recorded_event_attributes for e in history.events if e.HasField("marker_recorded_event_attributes")
-        ]
-        assert any(TRANSCRIPT_PATCH.encode() in m.SerializeToString() for m in markers)
         assert REC.saves
 
     async def test_history_with_compaction_replays_deterministically(self, client: Client) -> None:

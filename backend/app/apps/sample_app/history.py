@@ -8,7 +8,7 @@ from sqlalchemy import func, select, update
 from app.apps.sample_app.models import ChatMessage, ChatSession
 from app.platform.db import session_scope
 from app.platform.models import Document
-from app.platform.schemas import HistoryMessage, MessageKind, RunTextMessage
+from app.platform.schemas import MessageKind, RunTextMessage
 
 
 class AttachmentNote:
@@ -28,29 +28,6 @@ class AttachmentNote:
 
 class SampleAppHistoryStore:
     PARTIAL_SUFFIX = "\n\n（この応答はユーザーにより中断されました）"
-
-    async def load_history(self, session_id: uuid.UUID, run_id: uuid.UUID) -> list[HistoryMessage]:
-        async with session_scope() as db:
-            stmt = (
-                select(ChatMessage, Document.file_name)
-                .outerjoin(Document, Document.id == ChatMessage.file_id)
-                .where(ChatMessage.session_id == session_id, ChatMessage.role.in_(("user", "assistant")))
-                .where((ChatMessage.run_id.is_(None)) | (ChatMessage.run_id != run_id))
-                .order_by(ChatMessage.created_at, ChatMessage.id)
-            )
-            rows = (await db.execute(stmt)).all()
-        merged: list[HistoryMessage] = []
-        for message, file_name in rows:
-            content = self._render(message, file_name)
-            # Bedrock Converse の制約に合わせ、同じ role の連続は 1 つにまとめる
-            if merged and merged[-1].role == message.role:
-                merged[-1] = HistoryMessage(role=message.role, content=f"{merged[-1].content}\n\n{content}")
-            else:
-                merged.append(HistoryMessage(role=message.role, content=content))
-        # 先頭は user でなければならない
-        while merged and merged[0].role != "user":
-            merged.pop(0)
-        return merged
 
     async def load_run_texts(self, session_id: uuid.UUID, exclude_run_id: uuid.UUID) -> list[RunTextMessage]:
         async with session_scope() as db:

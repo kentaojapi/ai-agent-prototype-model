@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
-from app.platform.schemas import HistoryMessage, MessageKind, RunTextMessage
+from app.platform.schemas import MessageKind, RunTextMessage
 
 if TYPE_CHECKING:
     from strands.hooks import HookProvider
@@ -52,10 +52,6 @@ class AgentSpec:
 
 class HistoryStore(Protocol):
     """会話履歴の永続化。実装はアプリ側（そのアプリのテーブルを使う）。"""
-
-    async def load_history(self, session_id: uuid.UUID, run_id: uuid.UUID) -> list[HistoryMessage]:
-        """``run_id`` 以前の会話履歴を古い順に返す（今回 run のメッセージは含めない）。"""
-        ...
 
     async def load_run_texts(self, session_id: uuid.UUID, exclude_run_id: uuid.UUID) -> list[RunTextMessage]:
         """画面用ログの user / assistant 行を、run_id 付き・モデルに渡すテキストに整形して返す（古い順）。

@@ -34,11 +34,6 @@ class RunOutput(BaseModel):
 
 
 # --- Activity I/O -------------------------------------------------------------
-class HistoryMessage(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str
-
-
 class LoadHistoryInput(BaseModel):
     app: str
     session_id: uuid.UUID

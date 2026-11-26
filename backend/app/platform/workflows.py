@@ -41,13 +41,11 @@ with workflow.unsafe.imports_passed_through():
         SAVE_TRANSCRIPT_ACTIVITY,
         STEER_SIGNAL,
         SUMMARIZE_MESSAGES_ACTIVITY,
-        TRANSCRIPT_PATCH,
     )
     from app.platform.registry import AgentBuildContext, AgentSpec
     from app.platform.schemas import (
         FinalizeRunInput,
         FinalizeRunResult,
-        HistoryMessage,
         LoadHistoryInput,
         LoadHistoryResult,
         PublishEventInput,
@@ -139,7 +137,6 @@ class TranscriptRecorder:
         self.tracker = TranscriptTracker(max_pos=history.max_pos)
         # 要約の LLM 呼び出しのトークン使用量（run の usage に加算する）
         self.usage = TokenUsage()
-        self.compactions = 0
 
     def restore(self, history: LoadHistoryResult) -> list[dict[str, Any]]:
         """復元した履歴を Agent に渡す messages にする（content は変換しない）。"""
@@ -227,7 +224,6 @@ class TranscriptRecorder:
         summary_message: dict[str, Any] = {"role": "user", "content": summary_content}
         self.tracker.mark_summary(summary_message, covers, summarized)
         messages[:split] = [summary_message]
-        self.compactions += 1
         return True
 
     @staticmethod
@@ -343,9 +339,7 @@ class AgentRunWorkflow:
         self.consumed_steering = 0
         self.usage = TokenUsage()
         self.run_input: RunInput | None = None
-        # agent_messages の保存・要約（TRANSCRIPT_PATCH より前に開始した Workflow のリプレイでは None）
         self.transcript: TranscriptRecorder | None = None
-        self.start_index = 0
 
     # --- Signal ------------------------------------------------------------------
     @workflow.signal(name=STEER_SIGNAL)
@@ -382,7 +376,6 @@ class AgentRunWorkflow:
 
         messages = await self._load_history(run_input)
         agent = spec.build(AgentBuildContext(messages=messages, hooks=[hooks]))
-        self.start_index = len(agent.messages)
 
         try:
             await self._invoke(agent, run_input.prompt)
@@ -410,36 +403,26 @@ class AgentRunWorkflow:
         return RunOutput(status="completed", output=output)
 
     async def _load_history(self, run_input: RunInput) -> list[dict[str, Any]]:
-        inp = LoadHistoryInput(app=run_input.app, session_id=run_input.session_id, run_id=run_input.run_id)
-        options: dict[str, Any] = {
-            "task_queue": AGENT_TASK_QUEUE,
-            "start_to_close_timeout": self.LIFECYCLE_TIMEOUT,
-            "retry_policy": self.LIFECYCLE_RETRY,
-        }
-        if workflow.patched(TRANSCRIPT_PATCH):
-            history: LoadHistoryResult = await workflow.execute_activity(
-                LOAD_HISTORY_ACTIVITY, inp, result_type=LoadHistoryResult, **options
-            )
-            self.transcript = TranscriptRecorder(run_input, history)
-            return self.transcript.restore(history)
-        # 旧経路（この変更より前に開始した Workflow のリプレイ）: テキストだけの履歴。保存・要約はしない。
-        # 記録済みの結果は list[HistoryMessage]。新しいワーカーで実際に実行された場合は新しい形が返るので両方受ける。
-        raw: Any = await workflow.execute_activity(LOAD_HISTORY_ACTIVITY, inp, result_type=Any, **options)
-        if isinstance(raw, dict):
-            return [{"role": m.role, "content": m.content} for m in LoadHistoryResult.model_validate(raw).messages]
-        legacy = [HistoryMessage.model_validate(m) for m in raw]
-        return [{"role": m.role, "content": [{"text": m.content}]} for m in legacy]
+        history: LoadHistoryResult = await workflow.execute_activity(
+            LOAD_HISTORY_ACTIVITY,
+            LoadHistoryInput(app=run_input.app, session_id=run_input.session_id, run_id=run_input.run_id),
+            task_queue=AGENT_TASK_QUEUE,
+            start_to_close_timeout=self.LIFECYCLE_TIMEOUT,
+            retry_policy=self.LIFECYCLE_RETRY,
+            result_type=LoadHistoryResult,
+        )
+        self.transcript = TranscriptRecorder(run_input, history)
+        return self.transcript.restore(history)
 
     def _run_messages(self, agent: Any) -> list[dict[str, Any]]:
         """今回の run で追加されたメッセージ（要約で agent.messages から消えたものも含む）。"""
-        if self.transcript is None:
-            return agent.messages[self.start_index :]
+        assert self.transcript is not None
         return self.transcript.run_messages(agent.messages)
 
     async def _save_transcript(self, agent: Any) -> None:
         """finalize の直前に、未保存のメッセージを agent_messages に保存する。"""
-        if self.transcript is not None:
-            await self.transcript.save_pending(agent.messages)
+        assert self.transcript is not None
+        await self.transcript.save_pending(agent.messages)
 
     async def _save_transcript_best_effort(self, agent: Any) -> None:
         """キャンセル・失敗の経路用。保存に失敗しても run の終了処理（finalize）は必ず行う。"""
@@ -506,8 +489,7 @@ class AgentRunWorkflow:
 
     def _total_usage(self) -> TokenUsage:
         """エージェントの累計（モデル呼び出し）＋要約の LLM 呼び出し。"""
-        if self.transcript is None:
-            return self.usage
+        assert self.transcript is not None
         return self.usage.plus(self.transcript.usage)
 
     @staticmethod
