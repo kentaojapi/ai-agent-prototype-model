@@ -165,8 +165,6 @@ button:disabled { opacity: 0.35; cursor: default; }
 
 /* ---- live run ---- */
 .live-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
-.live-toolbar button { font-size: 12px; padding: 3px 10px; color: var(--muted); }
-.live-toolbar .stop { color: var(--danger); }
 .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 .dot.on { background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
 .dot.off { background: var(--pending); }
@@ -217,4 +215,6 @@ button:disabled { opacity: 0.35; cursor: default; }
 .composer .send { background: var(--accent); color: var(--on-accent); border: none; font-size: 18px; font-weight: 600; }
 .composer .send:hover:not(:disabled) { background: var(--accent-deep); }
 .composer .send:disabled { opacity: 0.2; }
+.composer .send.stop:disabled { opacity: 0.5; }
+.stop-mark { width: 12px; height: 12px; border-radius: 2px; background: currentColor; }
 .disclaimer { font-size: 12px; color: var(--faint); text-align: center; padding-top: 4px; }

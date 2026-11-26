@@ -82,8 +82,18 @@ export function ChatView({ sessionId, onSessionsChanged }: Props) {
     onSessionsChanged();
   };
 
+  // 停止: キャンセルを要求し、終了は SSE の messageCancelled（→ onFinished）で待機状態に戻す。
+  // run が既に終わっていた・要求に失敗した場合は履歴を取り直して表示を実態に合わせる。
   const stop = async () => {
-    if (live) await api.cancelRun(live.runId);
+    const current = liveRef.current;
+    if (!current || current.status !== "streaming") return;
+    try {
+      const res = await api.cancelRun(current.runId);
+      if (!res.cancel_requested) await reloadRef.current();
+    } catch (e) {
+      void reloadRef.current();
+      throw e;
+    }
   };
 
   return (
@@ -99,13 +109,13 @@ export function ChatView({ sessionId, onSessionsChanged }: Props) {
             <MessageBubble key={m.id} message={m} />
           ))}
           {live && live.status === "streaming" && (
-            <LiveBubble live={live} onStop={stop} />
+            <LiveBubble live={live} />
           )}
           {notice && <div className="notice">{notice}</div>}
           <div ref={bottomRef} />
         </div>
       </div>
-      <Composer sessionId={sessionId} running={running} onSend={send} />
+      <Composer sessionId={sessionId} running={running} onSend={send} onStop={stop} />
     </div>
   );
 }
@@ -120,15 +130,12 @@ function MessageBubble({ message }: { message: Message }) {
   );
 }
 
-function LiveBubble({ live, onStop }: { live: LiveRun; onStop: () => void }) {
+function LiveBubble({ live }: { live: LiveRun }) {
   return (
     <div className="bubble assistant live">
       <div className="live-toolbar">
         <span className={`dot ${live.connected ? "on" : "off"}`} title={live.connected ? "接続中" : "再接続中"} />
         <span className="muted">{live.connected ? "生成中…" : "再接続中…"}</span>
-        <button className="stop" onClick={onStop}>
-          ■ 停止
-        </button>
       </div>
       {live.tools.length > 0 && (
         <ul className="tools">
@@ -145,25 +152,39 @@ function LiveBubble({ live, onStop }: { live: LiveRun; onStop: () => void }) {
   );
 }
 
-function Composer({
+/** 入力欄右のボタンの役割。応答中かつ未入力（送信できない入力）のときだけ停止になる。 */
+export function composerAction(running: boolean, text: string): "send" | "stop" {
+  return running && !text.trim() ? "stop" : "send";
+}
+
+export function Composer({
   sessionId,
   running,
   onSend,
+  onStop,
 }: {
   sessionId: string;
   running: boolean;
   onSend: (content: string, file: FileRef | null) => Promise<void>;
+  onStop: () => Promise<void>;
 }) {
   const [text, setText] = useState("");
   const [file, setFile] = useState<FileRef | null>(null);
   const [busy, setBusy] = useState(false);
+  // キャンセル要求が受理されてから run が終わるまで true（停止の二重押しを防ぐ）
+  const [stopping, setStopping] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const action = composerAction(running, text);
+
+  useEffect(() => {
+    if (!running) setStopping(false);
+  }, [running]);
 
   const submit = async () => {
     const content = text.trim();
-    if (!content || busy) return;
+    if (!content || busy || stopping) return;
     setBusy(true);
     setError(null);
     try {
@@ -175,6 +196,18 @@ function Composer({
       setError(String(e));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const stop = async () => {
+    if (stopping) return;
+    setStopping(true);
+    setError(null);
+    try {
+      await onStop();
+    } catch (e) {
+      setStopping(false);
+      setError(`停止できませんでした（${String(e)}）`);
     }
   };
 
@@ -237,14 +270,27 @@ function Composer({
               }}
               rows={1}
             />
-            <button
-              className="send icon-btn"
-              onClick={() => void submit()}
-              disabled={busy || !text.trim()}
-              title={running ? "差し込む" : "送信"}
-            >
-              ↑
-            </button>
+            {action === "stop" ? (
+              <button
+                className="send stop icon-btn"
+                onClick={() => void stop()}
+                disabled={stopping}
+                aria-label="停止"
+                title={stopping ? "停止しています…" : "停止"}
+              >
+                <span className="stop-mark" aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                className="send icon-btn"
+                onClick={() => void submit()}
+                disabled={busy || stopping || !text.trim()}
+                aria-label="送信"
+                title={running ? "追加の指示を送る" : "送信"}
+              >
+                ↑
+              </button>
+            )}
           </div>
         </div>
       </div>

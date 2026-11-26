@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/chatview.tsx","./src/api.ts","./src/main.tsx","./src/streaming.ts","./src/types.ts","./src/useliverun.ts","./src/moose/mooseavatar.tsx","./vite.config.ts"],"version":"5.6.3"}
+{"root":["./src/App.tsx","./src/ChatView.test.tsx","./src/ChatView.tsx","./src/api.ts","./src/main.tsx","./src/streaming.ts","./src/types.ts","./src/useLiveRun.ts","./src/moose/MooseAvatar.tsx","./vite.config.ts"],"version":"5.6.3"}
