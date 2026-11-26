@@ -16,7 +16,7 @@ from app.config import get_settings
 
 
 class EventType:
-    """SSE の ``event:`` に入る値。sse-interface.md のイベント＋基盤拡張。"""
+    """SSE の ``event:`` に入る値。"""
 
     MESSAGE_START = "messageStart"
     DELTA = "delta"

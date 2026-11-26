@@ -121,7 +121,7 @@ Bedrock だけを台本どおりに応答するフェイクモデルに、DB / R
 
 ### SSE イベント
 
-`.prompts/sse-interface.md` の形式（`event` = `data.type`、`data` のキーは camelCase）に準拠し、基盤固有のイベントを追加している。
+`event` = `data.type`、`data` のキーは camelCase。
 
 | event | 内容 |
 |---|---|

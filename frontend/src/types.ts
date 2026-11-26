@@ -46,7 +46,7 @@ export interface RunInfo {
   finished_at: string | null;
 }
 
-// ---- SSE events (.prompts/sse-interface.md + 基盤拡張) ----
+// ---- SSE events ----
 export type Delta =
   | { type: "textDelta"; text: string }
   | { type: "reasoningDelta"; reasoning: string }

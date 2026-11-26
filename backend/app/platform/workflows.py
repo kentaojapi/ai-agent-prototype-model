@@ -315,7 +315,7 @@ class RunEventHooks(HookProvider):
         return None
 
     def _parse_result(self, text: str | None) -> Any:
-        """sse-interface.md: JSON オブジェクトとして読めればオブジェクト、それ以外は文字列のまま。"""
+        """JSON オブジェクトとして読めればオブジェクト、それ以外は文字列のまま。"""
         if text is None or text == "":
             return None
         try:

@@ -310,7 +310,7 @@ class TestAgentRunWorkflow:
         assert [d["toolName"] for d in _deltas("toolUseStart")] == ["web_search"]
         result_delta = _deltas("toolUseResult")[0]
         assert result_delta["message"] == "検索しました。"
-        # 結果は JSON 配列文字列なのでオブジェクト化されず文字列のまま（sse-interface.md の規則）
+        # 結果は JSON 配列文字列なのでオブジェクト化されず文字列のまま
         assert isinstance(result_delta["result"], str)
         assert len(REC.finalize) == 1
         final = REC.finalize[0]
