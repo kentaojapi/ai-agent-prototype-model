@@ -1,4 +1,4 @@
-/* ===== Moose アバター（MooseAvatar.tsx 専用。切り戻し時はこのファイルごと不要） ===== */
+/* ===== Moose アバター（MooseAvatar.tsx 専用） ===== */
 
 /* チャット領域の上部中央に浮かべる。下のメッセージはその下をスクロールする */
 .chat.with-moose { position: relative; }
@@ -92,7 +92,7 @@
 }
 @keyframes moose-fade-in { from { opacity: 0; transform: translateY(2px); } }
 
-/* ---- moose-face.html のアニメーション（そのまま移植。動作中は少し速くする） ---- */
+/* ---- 顔のアニメーション（動作中は少し速くする） ---- */
 .moose-face .anim { transform-box: fill-box; }
 .moose-face .head { transform-origin: 50% 90%; animation: mf-sway 7s ease-in-out infinite; }
 @keyframes mf-sway {

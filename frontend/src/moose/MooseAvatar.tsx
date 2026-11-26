@@ -5,7 +5,6 @@ import "./moose.css";
  * AI キャラクターのアバター（チャット上部に浮かぶ丸アイコン + 名前 + 現在の動作）。
  *
  * 切り戻し: frontend/.env.local に `VITE_MOOSE_AVATAR=off` を書く（ChatView から何も描画されなくなる）。
- * 完全に削除する場合は、このディレクトリと ChatView.tsx の `MooseAvatar` 関連 2 行を消す。
  */
 export const MOOSE_AVATAR_ENABLED = import.meta.env.VITE_MOOSE_AVATAR !== "off";
 
@@ -60,7 +59,6 @@ function ToolIcon() {
   );
 }
 
-/** moose/moose-face.html の SVG をそのまま移植（丸枠に合わせて viewBox だけ切り出し）。 */
 function MooseFace() {
   return (
     <svg className="moose-face" viewBox="20 20 360 380" role="img" aria-label="moose">

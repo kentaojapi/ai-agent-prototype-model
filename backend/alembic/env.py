@@ -6,7 +6,7 @@ from logging.config import fileConfig
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-import app.platform.models  # noqa: F401  基盤テーブル（runs / documents）
+import app.platform.models  # noqa: F401  基盤テーブル（runs / documents / agent_messages）
 from alembic import context
 from app import apps
 from app.config import get_settings

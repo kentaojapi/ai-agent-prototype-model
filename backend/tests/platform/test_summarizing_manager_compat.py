@@ -1,6 +1,6 @@
-"""検証（手順 0）: strands の SummarizingConversationManager を TemporalAgent にそのまま渡して使えるか。
+"""検証: strands の SummarizingConversationManager を TemporalAgent にそのまま渡して使えるか。
 
-結論: 使えない（B 案で実装する根拠）。
+結論: 使えない（platform が要約を自前で実装している理由）。
 
 - proactive_compression の経路では ``reduce_context()`` が同期関数から ``run_async``（別スレッドの
   ``asyncio.run``）で ``TemporalModel.stream`` を呼ぶ。別スレッドには workflow runtime がないため
@@ -8,7 +8,7 @@
 - reduce_context を直接呼んだ場合も同じ理由で失敗する（例外が表に出る）。
 
 このテストは本物の Workflow サンドボックス上でその挙動を再現し、将来 strands / temporalio-strands-agents
-の更新で挙動が変わった（＝ A 案に切り替えられるようになった）ことを検知する目的で残す。
+の更新で挙動が変わった（＝ SummarizingConversationManager に切り替えられるようになった）ことを検知する目的で残す。
 """
 
 import uuid
