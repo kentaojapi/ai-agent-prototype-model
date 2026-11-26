@@ -23,7 +23,6 @@ class TextExtractor:
     """ファイル種別ごとの抽出処理。ページ／段落ごとにハートビートを送り、キャンセルに即応する。"""
 
     HEARTBEAT_EVERY_PARAGRAPHS = 50
-    SUPPORTED_SUFFIXES = (".pdf", ".docx")
 
     def __init__(self, storage: FileStorage) -> None:
         self.storage = storage

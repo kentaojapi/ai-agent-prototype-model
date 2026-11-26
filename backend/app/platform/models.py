@@ -10,8 +10,6 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.platform.db import Base
 
-RUN_STATUSES = ("running", "completed", "cancelled", "failed")
-
 
 class Run(Base):
     __tablename__ = "runs"
